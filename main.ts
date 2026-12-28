@@ -1,15 +1,20 @@
-// Last-Line Deduper: keep each line at its last occurrence, in that order.
-// Reads the only /input/*.in file, writes /output/<id>.out byte-exactly.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
-const inDir = process.env.MAKEFUN_INPUT_DIR || "/input";
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-const name = readdirSync(inDir).find((n) => n.endsWith(".in"));
-const text = readFileSync(join(inDir, name), "utf8");
-const lines = text.split("\n");
-if (text.endsWith("\n")) lines.pop();
-const seen = new Map();
-for (const line of lines) { seen.delete(line); seen.set(line, 1); }
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, name.replace(/\.in$/, ".out")),
-  seen.size ? [...seen.keys()].join("\n") + "\n" : "");
+// Last-line deduper: keep only the final occurrence of each line,
+// in the order those final occurrences appear. Lines are handled as
+// latin1 text so arbitrary input bytes survive the round trip intact.
+import { readFileSync, writeFileSync } from "node:fs";
+
+const raw = readFileSync(0).toString("latin1");
+const lines = raw === "" ? [] : raw.split("\n");
+if (raw.endsWith("\n") && raw !== "\n") {
+  lines.pop(); // the final newline terminates a line, it is not a new one
+}
+
+const seen = new Map<string, true>();
+for (const line of lines) {
+  seen.delete(line);
+  seen.set(line, true);
+}
+
+if (seen.size > 0) {
+  writeFileSync(1, Buffer.from([...seen.keys()].join("\n") + "\n", "latin1"));
+}
